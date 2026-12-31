@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 
@@ -36,16 +37,20 @@ var (
 // Event families. The server derives the source of an alert rule
 // from its event type: site events take site IDs, health check
 // events take health check IDs, resource events take resource IDs.
+// AI budget events (Pangolin 1.29) take none: they watch every budget
+// of the organization.
 var (
 	alertRuleSiteEvents        = []string{"site_online", "site_offline", "site_toggle"}
 	alertRuleHealthCheckEvents = []string{"health_check_healthy", "health_check_unhealthy", "health_check_toggle"}
 	alertRuleResourceEvents    = []string{"resource_healthy", "resource_unhealthy", "resource_degraded", "resource_toggle"}
+	alertRuleAIBudgetEvents    = []string{"ai_budget_exceeded"}
 )
 
 const (
 	alertRuleFamilySite        = "site"
 	alertRuleFamilyHealthCheck = "health check"
 	alertRuleFamilyResource    = "resource"
+	alertRuleFamilyAIBudget    = "AI budget"
 )
 
 // alertRuleEventFamily returns the source family of an event type, or
@@ -58,6 +63,7 @@ func alertRuleEventFamily(eventType string) string {
 		{alertRuleFamilySite, alertRuleSiteEvents},
 		{alertRuleFamilyHealthCheck, alertRuleHealthCheckEvents},
 		{alertRuleFamilyResource, alertRuleResourceEvents},
+		{alertRuleFamilyAIBudget, alertRuleAIBudgetEvents},
 	} {
 		for _, e := range family.events {
 			if e == eventType {
@@ -134,14 +140,15 @@ func (r *AlertRuleResource) Metadata(_ context.Context, req resource.MetadataReq
 }
 
 func (r *AlertRuleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
-	allEvents := append(append(append([]string{}, alertRuleSiteEvents...), alertRuleHealthCheckEvents...), alertRuleResourceEvents...)
+	allEvents := slices.Concat(alertRuleSiteEvents, alertRuleHealthCheckEvents, alertRuleResourceEvents, alertRuleAIBudgetEvents)
 
 	resp.Schema = schema.Schema{
-		Description: "Manages a Pangolin alert rule: an event on a site, health check or resource " +
+		Description: "Manages a Pangolin alert rule: an event on a site, health check, resource or AI budget " +
 			"that sends emails and / or calls webhooks.\n\n" +
 			"The event type decides the source: `site_*` events take `site_ids` or " +
 			"`all_sites`, `health_check_*` events take `health_check_ids` or " +
-			"`all_health_checks`, `resource_*` events take `resource_ids` or `all_resources`.\n\n" +
+			"`all_health_checks`, `resource_*` events take `resource_ids` or `all_resources`, " +
+			"`ai_budget_exceeded` takes no source.\n\n" +
 			"> **Note:** Requires Pangolin Enterprise Edition on self-host (or Pangolin Cloud). " +
 			"Community Edition servers answer 404 on the alert rule endpoints.\n\n" +
 			"> **Note:** The server returns webhook credentials (`bearer_token`, " +
@@ -170,7 +177,8 @@ func (r *AlertRuleResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Description: "The event that triggers the rule. Site events: `site_online`, `site_offline`, " +
 					"`site_toggle`. Health check events: `health_check_healthy`, `health_check_unhealthy`, " +
 					"`health_check_toggle`. Resource events: `resource_healthy`, `resource_unhealthy`, " +
-					"`resource_degraded`, `resource_toggle`.",
+					"`resource_degraded`, `resource_toggle`. AI budget event: `ai_budget_exceeded` (Pangolin 1.29), " +
+					"sent the first time usage reaches any budget of the organization in each of its periods.",
 				Required: true,
 				Validators: []validator.String{
 					stringvalidator.OneOf(allEvents...),

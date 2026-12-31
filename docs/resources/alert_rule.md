@@ -3,8 +3,8 @@
 page_title: "pangolin_alert_rule Resource - pangolin"
 subcategory: ""
 description: |-
-  Manages a Pangolin alert rule: an event on a site, health check or resource that sends emails and / or calls webhooks.
-  The event type decides the source: site_* events take site_ids or all_sites, health_check_* events take health_check_ids or all_health_checks, resource_* events take resource_ids or all_resources.
+  Manages a Pangolin alert rule: an event on a site, health check, resource or AI budget that sends emails and / or calls webhooks.
+  The event type decides the source: site_* events take site_ids or all_sites, health_check_* events take health_check_ids or all_health_checks, resource_* events take resource_ids or all_resources, ai_budget_exceeded takes no source.
   **Note:** Requires Pangolin Enterprise Edition on self-host (or Pangolin Cloud). Community Edition servers answer 404 on the alert rule endpoints.
   **Note:** The server returns webhook credentials (`bearer_token`, `basic_credentials`, `custom_header_value`) in clear on read, so they are imported and refreshed like any other attribute. The Terraform state contains sensitive material and must be protected accordingly.
   **Note:** The server does not return `all_sites`, `all_health_checks` or `all_resources`. The provider keeps the configured value; on import it is inferred as `true` when the rule has no source ID of its family.
@@ -12,9 +12,9 @@ description: |-
 
 # pangolin_alert_rule (Resource)
 
-Manages a Pangolin alert rule: an event on a site, health check or resource that sends emails and / or calls webhooks.
+Manages a Pangolin alert rule: an event on a site, health check, resource or AI budget that sends emails and / or calls webhooks.
 
-The event type decides the source: `site_*` events take `site_ids` or `all_sites`, `health_check_*` events take `health_check_ids` or `all_health_checks`, `resource_*` events take `resource_ids` or `all_resources`.
+The event type decides the source: `site_*` events take `site_ids` or `all_sites`, `health_check_*` events take `health_check_ids` or `all_health_checks`, `resource_*` events take `resource_ids` or `all_resources`, `ai_budget_exceeded` takes no source.
 
 > **Note:** Requires Pangolin Enterprise Edition on self-host (or Pangolin Cloud). Community Edition servers answer 404 on the alert rule endpoints.
 
@@ -62,7 +62,7 @@ resource "pangolin_alert_rule" "app_unhealthy" {
 
 ### Required
 
-- `event_type` (String) The event that triggers the rule. Site events: `site_online`, `site_offline`, `site_toggle`. Health check events: `health_check_healthy`, `health_check_unhealthy`, `health_check_toggle`. Resource events: `resource_healthy`, `resource_unhealthy`, `resource_degraded`, `resource_toggle`.
+- `event_type` (String) The event that triggers the rule. Site events: `site_online`, `site_offline`, `site_toggle`. Health check events: `health_check_healthy`, `health_check_unhealthy`, `health_check_toggle`. Resource events: `resource_healthy`, `resource_unhealthy`, `resource_degraded`, `resource_toggle`. AI budget event: `ai_budget_exceeded` (Pangolin 1.29), sent the first time usage reaches any budget of the organization in each of its periods.
 - `name` (String) The alert rule name.
 
 ### Optional

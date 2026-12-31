@@ -253,6 +253,13 @@ func TestAlertRuleToModel_AllFlagsPriorAndImport(t *testing.T) {
 	if m.AllResources.ValueBool() {
 		t.Errorf("prior all_resources = false must be kept")
 	}
+
+	// A budget rule has no source: no flag is inferred on import.
+	budget := &client.AlertRuleDetail{AlertRule: client.AlertRule{AlertRuleID: 2, EventType: "ai_budget_exceeded"}}
+	m, _ = alertRuleToModel(context.Background(), budget, AlertRuleResourceModel{})
+	if m.AllResources.ValueBool() || m.AllSites.ValueBool() || m.AllHealthChecks.ValueBool() {
+		t.Errorf("budget import inference = %v %v %v", m.AllSites, m.AllHealthChecks, m.AllResources)
+	}
 }
 
 func TestAlertRuleToModel_WebhookWithoutConfigUsesDefaults(t *testing.T) {
@@ -310,6 +317,8 @@ func TestValidateAlertRuleSources(t *testing.T) {
 		{"wrong family all", func(m *AlertRuleResourceModel) { m.ResourceIDs = ids(1); m.AllSites = types.BoolValue(true) }, "resource_toggle", "`all_sites` only applies to site event types"},
 		{"health check ok", func(m *AlertRuleResourceModel) { m.HealthCheckIDs = ids(3) }, "health_check_toggle", ""},
 		{"unknown ids skipped", func(m *AlertRuleResourceModel) { m.ResourceIDs = types.SetUnknown(types.Int64Type) }, "resource_degraded", ""},
+		{"ai budget takes no source", func(m *AlertRuleResourceModel) {}, "ai_budget_exceeded", ""},
+		{"ai budget with a source", func(m *AlertRuleResourceModel) { m.AllResources = types.BoolValue(true) }, "ai_budget_exceeded", "`all_resources` only applies to resource event types"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
