@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
@@ -216,6 +217,12 @@ func (r *IDPResource) Create(ctx context.Context, req resource.CreateRequest, re
 
 	plan.ID = types.Int64Value(int64(result.IDPId))
 	plan.RedirectURL = types.StringValue(result.RedirectURL)
+	// Keep the ID first: if the read below fails, the next apply must not
+	// create a second IDP.
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), plan.ID)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	// Populate all computed fields from the API response.
 	idp, oidcCfg, err := r.client.GetIDP(ctx, result.IDPId)
@@ -296,16 +303,10 @@ func (r *IDPResource) Delete(ctx context.Context, req resource.DeleteRequest, re
 		return
 	}
 
-	err := r.client.DeleteIDP(ctx, int(state.ID.ValueInt64()))
-	if err != nil {
-		// DELETE /idp/{id} is not available on the Integration API - only on the internal admin API.
-		// Emit a warning and remove from state so Terraform does not block the user.
-		resp.Diagnostics.AddWarning(
-			"IDP deletion not supported via Integration API",
-			fmt.Sprintf("The Pangolin Integration API does not expose DELETE /idp/{id}. "+
-				"The IDP (id=%d) has been removed from Terraform state but may still exist on the server. "+
-				"Delete it manually via the Pangolin admin interface. Error: %s", state.ID.ValueInt64(), err.Error()),
-		)
+	// A 404 means the IDP is already gone. Anything else keeps it in the
+	// state: dropping it would leave a live login provider nobody tracks.
+	if err := r.client.DeleteIDP(ctx, int(state.ID.ValueInt64())); err != nil && !errors.Is(err, client.ErrNotFound) {
+		resp.Diagnostics.AddError("Failed to delete IDP", err.Error())
 	}
 }
 

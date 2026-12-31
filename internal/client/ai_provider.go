@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 )
@@ -49,7 +50,8 @@ func parseAIProvider(data json.RawMessage) (*AIProvider, error) {
 		return nil, fmt.Errorf("failed to parse AI provider: %w", err)
 	}
 	if out.Provider == nil || out.Provider.ProviderID == 0 {
-		return nil, fmt.Errorf("AI provider response has no providerId: %s", truncateForDiag(data))
+		// The body is left out: it may hold the decrypted API key.
+		return nil, errors.New("AI provider response has no providerId")
 	}
 	return out.Provider, nil
 }

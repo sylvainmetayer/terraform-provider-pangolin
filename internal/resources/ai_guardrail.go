@@ -111,6 +111,7 @@ func (r *AIGuardrailResource) Schema(_ context.Context, _ resource.SchemaRequest
 					stringvalidator.LengthAtLeast(1),
 					stringvalidator.ConflictsWith(aiBudgetConflicts("virtual_api_key_id")...),
 				},
+				PlanModifiers: []planmodifier.String{aiVirtualAPIKeyScopeReplace()},
 			},
 			"secrets_action": schema.StringAttribute{
 				Description: "Turns on secrets detection (API keys, tokens, private keys) with this action: `block`, `redact` or `detect` (log only). Unset, secrets are not looked for.",

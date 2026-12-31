@@ -763,7 +763,9 @@ func TestRoleCreate_AllowSSH(t *testing.T) {
 			if d := plan.Set(ctx, &planned); d.HasError() {
 				t.Fatalf("set plan: %v", d)
 			}
-			resp := resource.CreateResponse{State: tfsdk.State{Schema: roleSchema(t)}}
+			resp := resource.CreateResponse{State: tfsdk.State{
+				Schema: roleSchema(t), Raw: tftypes.NewValue(roleSchema(t).Type().TerraformType(ctx), nil),
+			}}
 			r.Create(ctx, resource.CreateRequest{Plan: plan}, &resp)
 			var got RoleResourceModel
 			resp.Diagnostics.Append(resp.State.Get(ctx, &got)...)

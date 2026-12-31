@@ -218,6 +218,12 @@ func (r *RoleResource) Create(ctx context.Context, req resource.CreateRequest, r
 		return
 	}
 
+	// Keep the ID first: if the read below fails, the role must not be orphaned.
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), int64(role.RoleID))...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	// Re-read to fetch the computed fields the create response may not echo.
 	got, err := r.client.GetRoleByID(ctx, role.RoleID)
 	if err != nil {
@@ -277,7 +283,7 @@ func (r *RoleResource) Update(ctx context.Context, req resource.UpdateRequest, r
 
 	updateReq := &client.UpdateRoleRequest{
 		Name:        plan.Name.ValueString(),
-		Description: plan.Description.ValueString(),
+		Description: knownStringPtr(plan.Description),
 	}
 	applyRoleSSHFields(ctx, plan, &updateReq.RequireDeviceApproval, &updateReq.AllowSSH,
 		&updateReq.SSHSudoMode, &updateReq.SSHSudoCommands, &updateReq.SSHCreateHomeDir,

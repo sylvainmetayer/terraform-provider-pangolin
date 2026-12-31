@@ -302,6 +302,13 @@ func (c *Client) doRequestOnce(ctx context.Context, method, path string, bodyByt
 
 	var apiResp APIResponse
 	if err := json.Unmarshal(respBody, &apiResp); err != nil {
+		// A proxy in front of Pangolin answers in HTML or plain text while the
+		// server restarts: retryable like any 5xx or 429. Other statuses stay
+		// plain errors, so a proxy's 404 never reads as a deleted object.
+		if resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests {
+			return nil, classifyError(resp.StatusCode, fmt.Sprintf("failed to parse response (content-type %q): %s",
+				resp.Header.Get("Content-Type"), truncateForDiag(respBody)))
+		}
 		return nil, fmt.Errorf("failed to parse response (status %d, content-type %q): %s",
 			resp.StatusCode, resp.Header.Get("Content-Type"), truncateForDiag(respBody))
 	}
@@ -2396,16 +2403,17 @@ func (c *Client) GetRoleByID(ctx context.Context, roleID int) (*Role, error) {
 // UpdateRoleRequest is the payload for updating a role. All SSH bastion
 // fields are optional; pointer types let callers send the zero value
 // (e.g. allow_ssh=false to revoke) without confusing it with "leave
-// unchanged". A nil pointer omits the field via omitempty.
+// unchanged". A nil pointer omits the field via omitempty. The lists use
+// omitzero: nil is omitted, an empty list is sent to clear the field.
 type UpdateRoleRequest struct {
 	Name                  string   `json:"name,omitempty"`
-	Description           string   `json:"description,omitempty"`
+	Description           *string  `json:"description,omitempty"`
 	RequireDeviceApproval *bool    `json:"requireDeviceApproval,omitempty"`
 	AllowSSH              *bool    `json:"allowSsh,omitempty"`
 	SSHSudoMode           *string  `json:"sshSudoMode,omitempty"`
-	SSHSudoCommands       []string `json:"sshSudoCommands,omitempty"`
+	SSHSudoCommands       []string `json:"sshSudoCommands,omitzero"`
 	SSHCreateHomeDir      *bool    `json:"sshCreateHomeDir,omitempty"`
-	SSHUnixGroups         []string `json:"sshUnixGroups,omitempty"`
+	SSHUnixGroups         []string `json:"sshUnixGroups,omitzero"`
 }
 
 // UpdateRole updates a role by ID.
@@ -3636,8 +3644,9 @@ type IDPOrgPolicy struct {
 
 // SetIDPOrgPolicyRequest is the payload for creating/updating an IDP org policy.
 type SetIDPOrgPolicyRequest struct {
-	RoleMapping string `json:"roleMapping,omitempty"`
-	OrgMapping  string `json:"orgMapping,omitempty"`
+	// Nil is omitted; an empty string clears the mapping.
+	RoleMapping *string `json:"roleMapping,omitempty"`
+	OrgMapping  *string `json:"orgMapping,omitempty"`
 }
 
 // CreateIDPOrgPolicy creates an IDP policy for an org. The path names the
@@ -3928,16 +3937,32 @@ func (c *Client) ListResourceAccessTokens(ctx context.Context, resourceID int) (
 // ListOrgAccessTokens returns every access token in the organization,
 // regardless of which resource they're bound to. Useful for org-wide
 // audit datasources.
+// An unexpected shape is an error, not an empty list: a miss reads as a
+// revoked token, which Terraform would then create again.
 func (c *Client) ListOrgAccessTokens(ctx context.Context) ([]ResourceAccessToken, error) {
-	resp, err := c.doRequest(ctx, "GET", fmt.Sprintf("/org/%s/access-tokens", c.OrgID), nil)
-	if err != nil {
-		return nil, err
+	tokens := []ResourceAccessToken{}
+	for {
+		resp, err := c.doRequest(ctx, "GET", fmt.Sprintf("/org/%s/access-tokens?limit=1000&offset=%d", c.OrgID, len(tokens)), nil)
+		if err != nil {
+			return nil, err
+		}
+		var page struct {
+			AccessTokens *[]ResourceAccessToken `json:"accessTokens"`
+			Pagination   struct {
+				Total *int `json:"total"`
+			} `json:"pagination"`
+		}
+		if err := json.Unmarshal(resp.Data, &page); err != nil {
+			return nil, fmt.Errorf("failed to parse org access tokens: %w", err)
+		}
+		if page.AccessTokens == nil || page.Pagination.Total == nil {
+			return nil, errors.New("org access tokens response has no accessTokens list or no pagination total")
+		}
+		tokens = append(tokens, *page.AccessTokens...)
+		if len(*page.AccessTokens) == 0 || len(tokens) >= *page.Pagination.Total {
+			return tokens, nil
+		}
 	}
-	var wrapper ResourceAccessTokenListResponse
-	if err := json.Unmarshal(resp.Data, &wrapper); err != nil {
-		return nil, fmt.Errorf("failed to parse org access tokens: %w", err)
-	}
-	return wrapper.AccessTokens, nil
 }
 
 // GetResourceAccessToken retrieves a single access token by ID via
