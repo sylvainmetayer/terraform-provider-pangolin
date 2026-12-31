@@ -210,7 +210,7 @@ func virtualAPIKeyExpiryWarning(expiresAt *int64, undeclared bool, now time.Time
 	case !at.After(now):
 		return fmt.Sprintf("It expired on %s: the gateway refuses it. Change valid_for_seconds to renew it.", at.Format(time.RFC3339))
 	case undeclared:
-		return fmt.Sprintf("It expires on %s, set outside Terraform: valid_for_seconds is not declared.", at.Format(time.RFC3339))
+		return fmt.Sprintf("It expires on %s, and the state holds no valid_for_seconds: the expiry was set outside Terraform, or the key was just imported.", at.Format(time.RFC3339))
 	}
 	return ""
 }

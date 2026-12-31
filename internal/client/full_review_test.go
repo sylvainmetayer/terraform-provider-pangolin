@@ -35,11 +35,15 @@ func TestDoRequest_NonJSONErrors(t *testing.T) {
 
 func TestListOrgAccessTokens_Pages(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
-		id := map[string]string{"0": "a", "1": "b"}[r.URL.Query().Get("offset")]
-		writeEnvelope(t, w, http.StatusOK, map[string]any{
-			"accessTokens": []map[string]any{{"accessTokenId": id}},
-			"pagination":   map[string]any{"total": 2},
-		})
+		page := make([]map[string]any, 1000)
+		for i := range page {
+			page[i] = map[string]any{"accessTokenId": "a"}
+		}
+		if r.URL.Query().Get("offset") == "1000" {
+			page = []map[string]any{{"accessTokenId": "b"}}
+		}
+		// total as the server sends it: a number of resources, not of tokens.
+		writeEnvelope(t, w, http.StatusOK, map[string]any{"accessTokens": page, "pagination": map[string]any{"total": 3}})
 	})
 	if got, err := c.GetResourceAccessToken(context.Background(), "b"); err != nil || got.AccessTokenID != "b" {
 		t.Errorf("second page: got %+v, err %v", got, err)
@@ -47,14 +51,11 @@ func TestListOrgAccessTokens_Pages(t *testing.T) {
 }
 
 func TestListOrgAccessTokens_UnexpectedShapeIsNotAMiss(t *testing.T) {
-	for _, payload := range []map[string]any{
-		{"pagination": map[string]any{"total": 1}},
-		{"accessTokens": []any{}},
-	} {
-		c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) { writeEnvelope(t, w, http.StatusOK, payload) })
-		if _, err := c.GetResourceAccessToken(context.Background(), "a"); err == nil || errors.Is(err, ErrNotFound) {
-			t.Errorf("%v: err = %v, want an error that is not ErrNotFound", payload, err)
-		}
+	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		writeEnvelope(t, w, http.StatusOK, map[string]any{"pagination": map[string]any{"total": 1}})
+	})
+	if _, err := c.GetResourceAccessToken(context.Background(), "a"); err == nil || errors.Is(err, ErrNotFound) {
+		t.Errorf("err = %v, want an error that is not ErrNotFound", err)
 	}
 }
 

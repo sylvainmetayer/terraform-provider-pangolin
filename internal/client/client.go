@@ -3940,26 +3940,25 @@ func (c *Client) ListResourceAccessTokens(ctx context.Context, resourceID int) (
 // An unexpected shape is an error, not an empty list: a miss reads as a
 // revoked token, which Terraform would then create again.
 func (c *Client) ListOrgAccessTokens(ctx context.Context) ([]ResourceAccessToken, error) {
+	const pageSize = 1000
 	tokens := []ResourceAccessToken{}
 	for {
-		resp, err := c.doRequest(ctx, "GET", fmt.Sprintf("/org/%s/access-tokens?limit=1000&offset=%d", c.OrgID, len(tokens)), nil)
+		resp, err := c.doRequest(ctx, "GET", fmt.Sprintf("/org/%s/access-tokens?limit=%d&offset=%d", c.OrgID, pageSize, len(tokens)), nil)
 		if err != nil {
 			return nil, err
 		}
 		var page struct {
 			AccessTokens *[]ResourceAccessToken `json:"accessTokens"`
-			Pagination   struct {
-				Total *int `json:"total"`
-			} `json:"pagination"`
 		}
 		if err := json.Unmarshal(resp.Data, &page); err != nil {
 			return nil, fmt.Errorf("failed to parse org access tokens: %w", err)
 		}
-		if page.AccessTokens == nil || page.Pagination.Total == nil {
-			return nil, errors.New("org access tokens response has no accessTokens list or no pagination total")
+		if page.AccessTokens == nil {
+			return nil, errors.New("org access tokens response has no accessTokens list")
 		}
 		tokens = append(tokens, *page.AccessTokens...)
-		if len(*page.AccessTokens) == 0 || len(tokens) >= *page.Pagination.Total {
+		// pagination.total is no use here: the server counts resources in it.
+		if len(*page.AccessTokens) < pageSize {
 			return tokens, nil
 		}
 	}
