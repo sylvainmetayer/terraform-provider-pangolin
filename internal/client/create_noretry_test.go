@@ -44,6 +44,7 @@ func TestCreates_NotReplayedOn5xx(t *testing.T) {
 		}},
 		{"CreateVirtualAPIKey", func(c *Client) error { _, err := c.CreateVirtualAPIKey(ctx, &VirtualAPIKeyRequest{}); return err }},
 		{"CreateAIBudget", func(c *Client) error { _, err := c.CreateAIBudget(ctx, &AIBudgetRequest{}); return err }},
+		{"CreateAIGuardrail", func(c *Client) error { _, err := c.CreateAIGuardrail(ctx, &AIGuardrailRequest{}); return err }},
 		{"CreateCustomDNSRecord", func(c *Client) error {
 			_, err := c.CreateCustomDNSRecord(ctx, "d", &CustomDNSRecordRequest{})
 			return err

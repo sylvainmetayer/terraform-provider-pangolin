@@ -614,6 +614,8 @@ type Resource struct {
 	Wildcard     bool   `json:"wildcard,omitempty"`
 	// MatchBaseDomain is absent before Pangolin 1.26.0.
 	MatchBaseDomain *bool `json:"matchBaseDomain"`
+	// AllowAITranslation is absent before Pangolin 1.29.0.
+	AllowAITranslation *bool `json:"allowAiTranslation"`
 	// MTLSEnabled is absent before Pangolin 1.25.3.
 	MTLSEnabled *bool  `json:"mtlsEnabled"`
 	Health      string `json:"health,omitempty"`
@@ -2035,6 +2037,8 @@ type UpdateResourceRequest struct {
 	DomainID string `json:"domainId,omitempty"`
 	// 1.26+: older servers refuse the key, so it is only sent when set.
 	MatchBaseDomain *bool `json:"matchBaseDomain,omitempty"`
+	// 1.29+, same rule.
+	AllowAITranslation *bool `json:"allowAiTranslation,omitempty"`
 
 	// 1.19+ additions - routing / auth. `enableProxy`,
 	// `proxyProtocol` and `proxyProtocolVersion` were probed on the
