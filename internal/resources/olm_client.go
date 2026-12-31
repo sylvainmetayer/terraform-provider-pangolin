@@ -162,11 +162,6 @@ func (r *OLMClientResource) Create(ctx context.Context, req resource.CreateReque
 		return
 	}
 
-	if err := reconcileClientLifecycle(ctx, r.client, olmClient.ClientID, olmClient.Archived, plan.Archived.ValueBool(), olmClient.Blocked, plan.Blocked.ValueBool()); err != nil {
-		resp.Diagnostics.AddError("Failed to reconcile client lifecycle", err.Error())
-		return
-	}
-
 	plan.ID = types.Int64Value(int64(olmClient.ClientID))
 	plan.NiceID = types.StringValue(olmClient.NiceID)
 	plan.Name = types.StringValue(olmClient.Name)
@@ -177,7 +172,12 @@ func (r *OLMClientResource) Create(ctx context.Context, req resource.CreateReque
 	// The secret is the olmSecret used during creation (not returned by the API).
 	plan.Secret = types.StringValue(defaults.OlmSecret)
 
+	// Saved before the lifecycle calls: a failure there must not lose the
+	// client nor its secret, which the API never returns again.
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	if err := reconcileClientLifecycle(ctx, r.client, olmClient.ClientID, olmClient.Archived, plan.Archived.ValueBool(), olmClient.Blocked, plan.Blocked.ValueBool()); err != nil {
+		resp.Diagnostics.AddError("Failed to reconcile client lifecycle", err.Error())
+	}
 }
 
 func (r *OLMClientResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {

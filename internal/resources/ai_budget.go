@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stackopshq/terraform-provider-pangolin/internal/client"
@@ -79,7 +80,20 @@ func aiBudgetIntScope(self, desc string) schema.Int64Attribute {
 			int64validator.AtLeast(1),
 			int64validator.ConflictsWith(aiBudgetConflicts(self)...),
 		},
+		PlanModifiers: []planmodifier.Int64{int64planmodifier.RequiresReplaceIf(
+			func(_ context.Context, req planmodifier.Int64Request, resp *int64planmodifier.RequiresReplaceIfFuncResponse) {
+				resp.RequiresReplace = req.PlanValue.IsUnknown()
+			}, aiScopeReplaceDescription, aiScopeReplaceDescription)},
 	}
+}
+
+const aiScopeReplaceDescription = "Replaced when the scope object is itself created or replaced: deleting it deletes this one on the server."
+
+func aiVirtualAPIKeyScopeReplace() planmodifier.String {
+	return stringplanmodifier.RequiresReplaceIf(
+		func(_ context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+			resp.RequiresReplace = req.PlanValue.IsUnknown()
+		}, aiScopeReplaceDescription, aiScopeReplaceDescription)
 }
 
 func (r *AIBudgetResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
@@ -107,6 +121,7 @@ func (r *AIBudgetResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 					stringvalidator.LengthAtLeast(1),
 					stringvalidator.ConflictsWith(aiBudgetConflicts("virtual_api_key_id")...),
 				},
+				PlanModifiers: []planmodifier.String{aiVirtualAPIKeyScopeReplace()},
 			},
 			"amount": schema.Float64Attribute{
 				Description: "The cap, in `unit`. Must be greater than zero.",

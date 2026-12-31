@@ -107,8 +107,8 @@ func (r *IDPOrgResource) Create(ctx context.Context, req resource.CreateRequest,
 	}
 
 	err := r.client.CreateIDPOrgPolicy(ctx, int(plan.IDPId.ValueInt64()), plan.OrgID.ValueString(), &client.SetIDPOrgPolicyRequest{
-		RoleMapping: plan.RoleMapping.ValueString(),
-		OrgMapping:  plan.OrgMapping.ValueString(),
+		RoleMapping: knownStringPtr(plan.RoleMapping),
+		OrgMapping:  knownStringPtr(plan.OrgMapping),
 	})
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to create IDP org policy", err.Error())
@@ -175,8 +175,8 @@ func (r *IDPOrgResource) Update(ctx context.Context, req resource.UpdateRequest,
 	}
 
 	err := r.client.UpdateIDPOrgPolicy(ctx, int(plan.IDPId.ValueInt64()), plan.OrgID.ValueString(), &client.SetIDPOrgPolicyRequest{
-		RoleMapping: plan.RoleMapping.ValueString(),
-		OrgMapping:  plan.OrgMapping.ValueString(),
+		RoleMapping: knownStringPtr(plan.RoleMapping),
+		OrgMapping:  knownStringPtr(plan.OrgMapping),
 	})
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to update IDP org policy", err.Error())

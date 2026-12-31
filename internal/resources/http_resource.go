@@ -471,12 +471,11 @@ func (r *HTTPResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 					followSubdomain{},
 				},
 			},
+			// No UseStateForUnknown: the probes move it between the refresh and
+			// the update response, which would fail the apply as inconsistent.
 			"health": schema.StringAttribute{
 				Description: "Server-reported aggregate health status (1.19+).",
 				Computed:    true,
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"resource_policy_id": schema.Int64Attribute{
 				Description: "ID of the shared resource policy (`pangolin_resource_policy`, Enterprise) this resource is attached to. " +

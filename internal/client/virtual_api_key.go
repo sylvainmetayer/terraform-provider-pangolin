@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 )
@@ -46,7 +47,8 @@ func parseVirtualAPIKey(data json.RawMessage) (*VirtualAPIKey, error) {
 		return nil, fmt.Errorf("failed to parse virtual API key: %w", err)
 	}
 	if out.Key == nil || out.Key.VirtualAPIKeyID == "" {
-		return nil, fmt.Errorf("virtual API key response has no virtualApiKeyId: %s", truncateForDiag(data))
+		// The body is left out: it may hold the decrypted secret.
+		return nil, errors.New("virtual API key response has no virtualApiKeyId")
 	}
 	return out.Key, nil
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
@@ -198,6 +199,22 @@ func virtualAPIKeyToModel(ctx context.Context, prior VirtualAPIKeyResourceModel,
 	return m, nil
 }
 
+// virtualAPIKeyExpiryWarning reports an expiry the plan cannot show: the
+// server returns an absolute date, valid_for_seconds is relative.
+func virtualAPIKeyExpiryWarning(expiresAt *int64, undeclared bool, now time.Time) string {
+	if expiresAt == nil {
+		return ""
+	}
+	at := time.UnixMilli(*expiresAt).UTC()
+	switch {
+	case !at.After(now):
+		return fmt.Sprintf("It expired on %s: the gateway refuses it. Change valid_for_seconds to renew it.", at.Format(time.RFC3339))
+	case undeclared:
+		return fmt.Sprintf("It expires on %s, and the state holds no valid_for_seconds: the expiry was set outside Terraform, or the key was just imported.", at.Format(time.RFC3339))
+	}
+	return ""
+}
+
 func (r *VirtualAPIKeyResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan VirtualAPIKeyResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -237,10 +254,17 @@ func (r *VirtualAPIKeyResource) Read(ctx context.Context, req resource.ReadReque
 		resp.Diagnostics.AddError("Failed to read virtual API key", err.Error())
 		return
 	}
-	state, err = virtualAPIKeyToModel(ctx, state, got)
+	prior := state
+	state, err = virtualAPIKeyToModel(ctx, prior, got)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to read virtual API key", err.Error())
 		return
+	}
+	if got.Secret == "" {
+		state.Secret = prior.Secret // never lose the only copy to an empty answer
+	}
+	if w := virtualAPIKeyExpiryWarning(got.ExpiresAt, prior.ValidForSeconds.IsNull(), time.Now()); w != "" {
+		resp.Diagnostics.AddWarning("Virtual API key "+prior.ID.ValueString()+" expires", w)
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
