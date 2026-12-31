@@ -74,6 +74,8 @@ type HTTPResourceModel struct {
 
 	// 1.22+ inference mode: attached AI providers.
 	AIProviderIDs types.Set `tfsdk:"ai_provider_ids"`
+	// 1.29+ inference mode.
+	AllowAITranslation types.Bool `tfsdk:"allow_ai_translation"`
 
 	// 1.19+ mutable routing / auth injection.
 	SetHostHeader types.String          `tfsdk:"set_host_header"`
@@ -845,6 +847,7 @@ func buildHTTPResourceUpdateRequest(plan HTTPResourceModel) *client.UpdateResour
 	req.LoadBalancingStrategy = tfconv.StringToPtr(plan.LoadBalancingStrategy)
 	req.ForwardIdentityHeaders = tfconv.BoolToPtr(plan.ForwardIdentityHeaders)
 	req.MatchBaseDomain = tfconv.BoolToPtr(plan.MatchBaseDomain)
+	req.AllowAITranslation = tfconv.BoolToPtr(plan.AllowAITranslation)
 	if !plan.TLSServerName.IsUnknown() {
 		if plan.TLSServerName.IsNull() {
 			req.TLSServerName = nil
@@ -1135,6 +1138,7 @@ func applyHTTPResourceResponse(m HTTPResourceModel, res *client.Resource) HTTPRe
 	m.ResourceGuid = types.StringValue(res.ResourceGuid)
 	m.Wildcard = types.BoolValue(res.Wildcard)
 	m.MatchBaseDomain = tfconv.BoolFromPtr(res.MatchBaseDomain)
+	m.AllowAITranslation = tfconv.BoolFromPtr(res.AllowAITranslation)
 	if res.Health != "" {
 		m.Health = types.StringValue(res.Health)
 	} else {

@@ -117,6 +117,8 @@ func TestResourceModeConfigValidator(t *testing.T) {
 		{"default mode with providers", map[string]tftypes.Value{"domain_id": tfString("d"), "ai_provider_ids": tfNumberSet(1)}, "Unsupported ai_provider_ids"},
 		{"http with empty providers", map[string]tftypes.Value{"mode": tfString("http"), "ai_provider_ids": tfNumberSet()}, "Unsupported ai_provider_ids"},
 		{"inference with empty providers", map[string]tftypes.Value{"mode": tfString("inference"), "domain_id": tfString("d"), "ai_provider_ids": tfNumberSet()}, ""},
+		{"inference with translation", map[string]tftypes.Value{"mode": tfString("inference"), "domain_id": tfString("d"), "allow_ai_translation": tftypes.NewValue(tftypes.Bool, true)}, ""},
+		{"http with translation", map[string]tftypes.Value{"mode": tfString("http"), "domain_id": tfString("d"), "allow_ai_translation": tftypes.NewValue(tftypes.Bool, true)}, "Unsupported allow_ai_translation"},
 		{"tcp unchanged", map[string]tftypes.Value{"mode": tfString("tcp"), "proxy_port": tfNumber(2222)}, ""},
 		{"http without domain unchanged", map[string]tftypes.Value{"mode": tfString("http")}, ""},
 		{"unknown mode skipped", map[string]tftypes.Value{"mode": tftypes.NewValue(tftypes.String, tftypes.UnknownValue)}, ""},

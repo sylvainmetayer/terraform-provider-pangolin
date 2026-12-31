@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -91,6 +92,16 @@ func addResourceModeAttributes(attrs map[string]schema.Attribute) {
 			setvalidator.ValueInt64sAre(int64validator.AtLeast(1)),
 		},
 	}
+	attrs["allow_ai_translation"] = schema.BoolAttribute{
+		Description: "Let the AI gateway serve client API formats an attached provider does not speak, by translating " +
+			"requests and responses. Only valid with `mode = \"inference\"`. Requires Pangolin 1.29.0 or later (an older " +
+			"server refuses the field). Null when the server does not report it.",
+		Optional: true,
+		Computed: true,
+		PlanModifiers: []planmodifier.Bool{
+			boolplanmodifier.UseStateForUnknown(),
+		},
+	}
 }
 
 // ConfigValidators enforces the per-mode rules the server applies at
@@ -102,7 +113,7 @@ func (r *HTTPResource) ConfigValidators(_ context.Context) []resource.ConfigVali
 type resourceModeConfigValidator struct{}
 
 func (v resourceModeConfigValidator) Description(_ context.Context) string {
-	return "Checks domain_id, proxy_port and ai_provider_ids against the resource mode."
+	return "Checks domain_id, proxy_port, ai_provider_ids and allow_ai_translation against the resource mode."
 }
 
 func (v resourceModeConfigValidator) MarkdownDescription(ctx context.Context) string {
@@ -120,9 +131,11 @@ func (v resourceModeConfigValidator) ValidateResource(ctx context.Context, req r
 	var domainID types.String
 	var proxyPort types.Int64
 	var providers types.Set
+	var translation types.Bool
 	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("domain_id"), &domainID)...)
 	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("proxy_port"), &proxyPort)...)
 	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("ai_provider_ids"), &providers)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("allow_ai_translation"), &translation)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -143,6 +156,10 @@ func (v resourceModeConfigValidator) ValidateResource(ctx context.Context, req r
 	if m != "inference" && !providers.IsNull() && !providers.IsUnknown() {
 		resp.Diagnostics.AddAttributeError(path.Root("ai_provider_ids"), "Unsupported ai_provider_ids",
 			fmt.Sprintf("`ai_provider_ids` only applies to `mode = \"inference\"` resources, not to `mode = %q`. Remove it.", m))
+	}
+	if m != "inference" && translation.ValueBool() {
+		resp.Diagnostics.AddAttributeError(path.Root("allow_ai_translation"), "Unsupported allow_ai_translation",
+			fmt.Sprintf("`allow_ai_translation = true` only applies to `mode = \"inference\"` resources, not to `mode = %q`.", m))
 	}
 }
 
